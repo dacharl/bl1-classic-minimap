@@ -3107,3 +3107,40 @@ The user played v0.16.6 on the PC with original art and sent three screenshots (
 **Possible bug, to check.** A resolution change mid-session: the re-dock in `check_dock` is silent, and the user saw a brief squished HUD. Look at whether the icon copy and the ECHO shift are redone after a layout switch.
 
 **Not yet investigated.** The cause of either problem. Starting points: the icon sizing against the 4:3 HUD sprite (E_HUD 949, `LAYOUTS["4:3"]` in the mod), and whether the ECHO shift runs at all when the layout is identified as 4:3 (the screenshots don't show which `p1.echo` value the game used). The next 4:3 check should say, from a session that starts in 4:3, whether the save icon and the ECHO panel look right, with a screenshot during a save and one during an ECHO call.
+
+## 3cm. Performance baseline from the existing PC capture (2026-11-28, no code changed)
+
+**Question:** where does the mod cost frame time, and is anything worth fixing before 1.0.0? **Method:** no new in-game run. I read the only capture on the PC (`sdk_mods/settings/classic_minimap_profiler/reports/`, written 2026-11-25 20:22, core 0.16.1, 60 s of normal play in Arid with 24 markers, docked, radar threats) and the tick code (`tick`, `hidden_reason`, `objective_key`, `giver_states`). Figures are synchronous elapsed milliseconds on the game thread from PERF_REPORT_V1 spans (inclusive, no render cost). The Deck has no capture yet.
+
+**Per second of play (my arithmetic from the report's count x mean):**
+
+| Span | Calls | Mean | Cost per second |
+|---|---|---|---|
+| `tick` total (every `PlayerTick`) | 3,327 (55/s) | 0.378 ms | 21.0 ms = about 2.1% of one core |
+| of which throttle returns (about 2,435) | | about 0.005 ms | 0.2 ms: the 0.05 s gate is cheap |
+| admitted updates (about 15/s, since 55 fps frames do not divide 0.05 s) | 892 | 1.395 ms | 20.7 ms |
+| `hidden_reason` | 892 | 0.257 ms | 3.8 ms |
+| `cmd.tick` | 892 | 0.230 ms | 3.4 ms |
+| `objective_key` (0.5 s) | 115 | 1.196 ms | 2.3 ms (`giver_states` 0.52 ms of it; 686 `script_count` calls) |
+| `threat_string` + `cmd.threats` (0.25 s) | 221 | 0.197 + 0.066 ms | 1.0 ms |
+| `check_dock` (1 s) | 56 | 0.279 ms | 0.3 ms |
+| **Not covered by any wrapped span** | | about 0.67 ms per admitted update | about 10 ms, nearly half of the admitted cost |
+
+One-offs in that capture: `collect` 3.3 ms mean (max 8.0), `capture` 2.6 ms (max 3.5), `rebuild_in_place` 4.9 ms mean (max 9.9). The slowest tick was 12.7 ms, which is a rebuild or collect tick. The earlier run-14 capture (v0.10.0, PHASE3 3aa) had a 25.6 ms slowest tick and 2.19 ms admitted mean, so the cost has fallen since.
+
+**Reading:**
+- On the PC the steady cost is about 2% of one core and under 1.5 ms on an admitted update, against a 16.7 ms frame at 60 fps. Nothing here is severe, so nothing in this data holds back 1.0.0.
+- The unattributed half is the biggest unknown: `current_hud_movie`, the `pc.Pawn` reads, `vec3`/`to_map`, `update_save_icon` and `set_visible` are not wrapped. A fix should not be chosen before they are measured.
+- The Deck is the target and has no number. Its CPU is slower than this PC, and the Deck run (PHASE3 3cj) logged the merge at 2.06 s and the build at 0.65 s, so a 12 ms PC spike may be a visible hitch there. That is a guess until it is captured.
+- The merge (about 2 s at enable) and the movie build (0.65-0.78 s) run once per session. Level-change delay is mostly the game: in the 2026-11-27 PC log "map ready" comes 4-15 s after the tunnel starts, and the mod's part is 0.2-0.5 s after the tunnel ends (3br-3bu).
+
+**Ranked candidates, none done (all small, all unmeasured on the Deck):**
+1. Measure first: wrap `update_save_icon`, `current_hud_movie`, `to_map`, `set_visible` in the profiler add-on (it lists wrapped names in `profiler.py`) and re-capture on PC and Deck. Needs tests and fixture regeneration; the core stays untouched.
+2. `hidden_reason` (3.8 ms/s): it builds seven closures and reads six engine properties every admitted tick. Could check the cheap, rarely changing gates less often. Risk: a stale gate shows the map for a tick during a tunnel or menu (runs 43-46 were tuned on this).
+3. `cmd.tick` (3.4 ms/s): skip the call when position and yaw are unchanged. Saves nothing while moving.
+4. `objective_key` (2.3 ms/s): check every 1 s instead of 0.5 s, or reuse `giver_states` between mission changes. Delays marker updates.
+Rebuild and `collect` spikes (up to 12.7 ms) are bounded and rare, and `swfbuild` and merge work is startup only.
+
+**Deck capture protocol (to run once the user agrees; nothing installed by me):** play the same route for 60 s three times each with (a) the mod disabled in MODS, (b) the mod enabled, (c) mod plus profiler capture, alternating, with MangoHud from `steam-deck-scripts` (`benchmark_write_profile_config`: fps, frametime, cpu_stats, gpu_stats, `log_duration` 60). Send the three MangoHud CSVs and the profiler report folder from `sdk_mods/settings/classic_minimap_profiler/reports/` (with `archive/`). Whether the Deck has the profiler installed and which build is not recorded here.
+
+**Not verified:** every Deck claim; the profiler's own overhead on the PC (its p95 requirement was unresolved, 3z); whether the 2026-11-25 capture matches v0.16.6 (the tick code changed little since, but it was not re-run).
