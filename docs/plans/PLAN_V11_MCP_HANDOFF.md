@@ -130,8 +130,10 @@ compact summary and may cross-check these.
 Concrete starting points, verified against that repository on 2026-10-24 (`f212d5b`):
 
 1. **Spec copy.** Add `docs/superpowers/specs/<date>-bl1-classic-minimap-performance.md` pointing to the
-   frozen H0 commit of this repository, and copy the fixtures (they contain no game data) into
-   `tests/diagnostics/fixtures/perf_bl1/`.
+   frozen H0 commit of this repository, and copy the five `valid-*` fixtures (they contain no game data)
+   into `tests/diagnostics/fixtures/perf_bl1/` as pinned samples, with their source commit and SHA-256s.
+   The `invalid-*` fixtures stay here as the producer-side proof; the consumer derives each invalid case
+   in memory from `valid-completed`.
 2. **Provider entry.** Add to `scripts/games/borderlands-1-goty-classic/tui.json` diagnostics:
    `{"id": "bl1-classic-minimap-performance", "adapter": "bl1_classic_perf", "versions": [<profiler
    versions>], "report_root": "sdk_mods/settings/classic_minimap_profiler/reports", "evidence": "possible"}`.
@@ -160,7 +162,9 @@ Concrete starting points, verified against that repository on 2026-10-24 (`f212d
 Fixture-driven, in `tests/diagnostics/` and `tests/mcp/`:
 - **Discovery:** latest file plus archive slots found; other names ignored; symlinked root, file or slot
   rejected; limit enforced.
-- **Validation (one fixture each, all rejected or marked unsupported):** wrong `provider_id`; wrong game
+- **Validation (one case each, all rejected or marked unsupported; the consumer builds each case in
+  memory from `valid-completed`, and this repository's `invalid-*` fixtures cover the same rules
+  producer-side):** wrong `provider_id`; wrong game
   identity; producer version not allowlisted; `schema_version` 2; duplicate key; NaN/Infinity; depth 17;
   oversized (> 256 KiB); string of 97 characters; unknown key; bucket sum ≠ `count`; `failed` > `count`;
   negative counter; unknown limitation code; `state`/`save_reason` mismatch; missing required field.
@@ -175,8 +179,10 @@ Fixture-driven, in `tests/diagnostics/` and `tests/mcp/`:
 
 ## 7. Changes after H0
 
-- Adding a profiler version: the producer bumps its version here; the provider's `versions` list is
-  updated there. Until then the adapter reports the new reports as unsupported, which is correct.
+- Adding a profiler version: the adapter accepts any `0.1.x` profiler version while `schema_version` is
+  1 (it compares the major.minor series), so a patch release needs no change in `steam-deck-scripts`. A
+  new minor or major series is added there after review; until then its reports read as `unsupported`,
+  which is correct.
 - Any schema change is `schema_version` 2 with new fixtures and a new H0-style freeze; v1 readers keep
   rejecting v2.
 - Disagreements are resolved in this document first, then in both repositories.
@@ -206,12 +212,11 @@ the PC's installed reports (PHASE3 §3cn):
 
 Not checked: H2 (a real capture read through a live MCP client, Windows and the Deck).
 
-**Owed edits to this document, owned by the `steam-deck-scripts` session (user's decision, 2026-11-29).**
-This is a one-off exception to section 1's "never touches the other repository": that session edits this
-file, in this repository, for these two items only. The exact text is in its spec
+**Contract edits made (2026-11-29).** Both edits the H1 adapter needed are in this document, made in
+this repository at the user's direction from the text in `steam-deck-scripts`' spec
 `docs/superpowers/specs/2026-11-29-bl1-classic-minimap-performance.md`, "Authorities and responsibilities":
 1. Section 7: the adapter accepts any `0.1.x` profiler while `schema_version` is 1 (it compares the
-   major.minor series, so a patch bump no longer needs a `versions` update there).
+   major.minor series, so a patch release needs no `versions` update there).
 2. Sections 5.1 and 6: the consumer copies only the five `valid-*` reports as pinned samples and derives
    every invalid case in memory; this repository's `invalid-*` fixtures and drift test stay the
    producer-side proof.

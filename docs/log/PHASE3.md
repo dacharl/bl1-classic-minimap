@@ -3160,6 +3160,6 @@ Rebuild and `collect` spikes (up to 12.7 ms) are bounded and rare, and `swfbuild
 **Notes:**
 - The reader's summary has count, max and p95 per metric but no mean or total. Cost-per-second figures like 3cm's come from its paged `report` snapshot.
 - The reader requires exactly the 24 metrics, so new profiler spans (3cm candidate 1) now need `schema_version` 2 (handoff section 7).
-- Two edits to the handoff doc are owed. By the user's decision, the `steam-deck-scripts` session makes them (handoff section 10).
+- The two owed handoff edits (sections 5.1, 6 and 7) were made here in a follow-up commit, with the text the `steam-deck-scripts` session sent, because it cannot push to this repository (the user approved; handoff section 10).
 
 **Not verified:** H2, a capture read through a live MCP client on Windows or the Deck. This session has no connection to that server.
