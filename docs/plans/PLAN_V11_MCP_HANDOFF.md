@@ -6,7 +6,8 @@ and the fixtures are in `tools/fixtures/perf_reports/` (5 valid, 16 invalid), pr
 (0.1.1 to 0.1.7 only add cores 0.10.1, 0.10.2, 0.12.0, 0.13.0, 0.13.1, 0.14.0 and 0.14.1 to its allowlist; the schema is unchanged, so the provider should
 allow 0.1.0, 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.1.11, 0.1.12, 0.1.13, 0.1.14, 0.1.15, 0.1.16, 0.1.17, 0.1.18, 0.1.19, 0.1.20, 0.1.21, 0.1.22, 0.1.23, 0.1.24, 0.1.25, 0.1.26, 0.1.27, 0.1.28 and 0.1.29).
 The section 9 items are settled: the metric list is the 24 names in PERF_REPORT_V1, and the profiler's
-first version is `0.1.0` (current `0.1.29`). H1 and H2 are pending.
+first version is `0.1.0` (current `0.1.29`). **H1 done** (`steam-deck-scripts` PR #174, merged 2026-11-29, checked
+from here; section 10). H2 is pending.
 
 This document is the contract between the two repositories for PLAN_V11 decision 15.
 This repository (`bl1-classic-minimap`) builds the profiler add-on and owns the report format.
@@ -190,3 +191,32 @@ Fixture-driven, in `tests/diagnostics/` and `tests/mcp/`:
 
 - The final metric list and limitation codes (after the feasibility spike).
 - The profiler's first version number (proposed `0.1.0`).
+
+## 10. After H1 (2026-11-29)
+
+**Checked from this repository (offline only).** `steam-deck-scripts` PR #174 (merge `086c767`) adds the
+`bl1-classic-minimap-performance` provider (adapter `bl1_classic_perf`, `perf_bl1.py`). Its
+`read_report`, with the merged `versions` list `["0.1.0"]`, was run over this repository's fixtures and
+the PC's installed reports (PHASE3 §3cn):
+- all 5 `valid-*` fixtures read as `readable`; all 16 `invalid-*` fixtures are rejected, each for the
+  reason its name gives;
+- the PC's report (profiler 0.1.24, core 0.16.1) and `archive/slot-1` (profiler 0.1.0, core 0.10.0) are
+  readable, with `headline_matches` true;
+- its 24 metric names are the profiler's current `METRICS`.
+
+Not checked: H2 (a real capture read through a live MCP client, Windows and the Deck).
+
+**Owed edits to this document, owned by the `steam-deck-scripts` session (user's decision, 2026-11-29).**
+This is a one-off exception to section 1's "never touches the other repository": that session edits this
+file, in this repository, for these two items only. The exact text is in its spec
+`docs/superpowers/specs/2026-11-29-bl1-classic-minimap-performance.md`, "Authorities and responsibilities":
+1. Section 7: the adapter accepts any `0.1.x` profiler while `schema_version` is 1 (it compares the
+   major.minor series, so a patch bump no longer needs a `versions` update there).
+2. Sections 5.1 and 6: the consumer copies only the five `valid-*` reports as pinned samples and derives
+   every invalid case in memory; this repository's `invalid-*` fixtures and drift test stay the
+   producer-side proof.
+
+**Consequence for profiler changes.** The reader requires exactly the 24 metric names and exact key sets.
+Adding a span to the profiler (for example `update_save_icon`, PHASE3 §3cm candidate 1) makes every new
+report read as `invalid` there. Per section 7 that is `schema_version` 2, with new fixtures and a joint
+freeze, not a 0.1.x change.

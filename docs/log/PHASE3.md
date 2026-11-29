@@ -3144,3 +3144,22 @@ Rebuild and `collect` spikes (up to 12.7 ms) are bounded and rare, and `swfbuild
 **Deck capture protocol (to run once the user agrees; nothing installed by me):** play the same route for 60 s three times each with (a) the mod disabled in MODS, (b) the mod enabled, (c) mod plus profiler capture, alternating, with MangoHud from `steam-deck-scripts` (`benchmark_write_profile_config`: fps, frametime, cpu_stats, gpu_stats, `log_duration` 60). Send the three MangoHud CSVs and the profiler report folder from `sdk_mods/settings/classic_minimap_profiler/reports/` (with `archive/`). Whether the Deck has the profiler installed and which build is not recorded here.
 
 **Not verified:** every Deck claim; the profiler's own overhead on the PC (its p95 requirement was unresolved, 3z); whether the 2026-11-25 capture matches v0.16.6 (the tick code changed little since, but it was not re-run).
+
+## 3cn. Handoff H1 checked from this side: the MCP reader for profiler reports (2026-11-29, no code changed)
+
+**What:** `steam-deck-scripts` PR #174 (merged 2026-11-29, `086c767`) adds an MCP provider for the profiler's reports, `bl1-classic-minimap-performance`. I cloned it into the scratchpad and ran its `perf_bl1.read_report` (merged `versions` list `["0.1.0"]`) over `tools/fixtures/perf_reports/` and the PC's installed reports. The script stayed in the scratchpad.
+
+**Result:**
+- **Fixtures:** 5 of 5 `valid-*` read as `readable`. 16 of 16 `invalid-*` are rejected, each with the reason its name gives (for example `invalid-schema-v2` unsupported `schema_version`, `invalid-unlisted-version` unsupported `producer_version`, `invalid-nan` `non_finite`).
+- **Installed PC reports:** both readable with `headline_matches` true.
+  - Latest (profiler 0.1.24, core 0.16.1): 892 admitted updates, 14.86 per second, slowest 12.70 ms.
+  - `archive/slot-1` (profiler 0.1.0, core 0.10.0): 872 admitted, 14.53 per second, slowest 25.61 ms.
+- **Versions:** the reader accepts the whole 0.1 series, so 0.1.29 passes.
+- **Metric names:** its 24 match the profiler's `METRICS`.
+
+**Notes:**
+- The reader's summary has count, max and p95 per metric but no mean or total. Cost-per-second figures like 3cm's come from its paged `report` snapshot.
+- The reader requires exactly the 24 metrics, so new profiler spans (3cm candidate 1) now need `schema_version` 2 (handoff section 7).
+- Two edits to the handoff doc are owed. By the user's decision, the `steam-deck-scripts` session makes them (handoff section 10).
+
+**Not verified:** H2, a capture read through a live MCP client on Windows or the Deck. This session has no connection to that server.
